@@ -14,7 +14,10 @@ from unittest.mock import patch
 
 from hermes_cli import middleware
 from hermes_cli.plugins import PluginContext, PluginManager
-from hermes_cli.plugins_manifest import PluginManifest
+try:
+    from hermes_cli.plugins_manifest import PluginManifest
+except ImportError:
+    from hermes_cli.plugins import PluginManifest  # type: ignore[attr-defined]
 
 from hermes_pii import register
 
@@ -61,7 +64,7 @@ class RecordingTransportTests(unittest.TestCase):
     def make_plugin(self, policy):
         manager = PluginManager(scope_key=self.home)
         manifest = PluginManifest(name="hermes-pii", path=str(Path(__file__).resolve().parents[1]))
-        settings = {"error_policy": policy, "language": "en", "model_name": "en_core_web_sm"}
+        settings = {"error_policy": policy, "language": "en"}
         config = {"plugins": {"entries": {"hermes-pii": {"settings": settings}}}}
         import sys
         from hermes_pii.runtime_client import RuntimeClient

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import PurePath
 
+from .languages import ocr_language_for
 from .office import MAX_OFFICE_BYTES, OFFICE_EXTENSIONS, render_office_pages
 
 logger = logging.getLogger(__name__)
@@ -210,9 +211,7 @@ def _ocr_words(image, language):
     import pytesseract
     from pytesseract import Output
 
-    lang = {"en": "eng", "it": "ita", "de": "deu", "fr": "fra", "es": "spa"}.get(
-        language, language
-    )
+    lang = ocr_language_for(language)
     data = pytesseract.image_to_data(
         image,
         lang=lang,

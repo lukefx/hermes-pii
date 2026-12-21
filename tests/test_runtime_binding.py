@@ -67,7 +67,7 @@ class RuntimeBindingTests(unittest.TestCase):
                                      "part": [{"type": "image_url", "image_url": {"url": "synthetic-safe-image"}}],
                                      "detector_error": False}))
         plugin = PiiPlugin(runtime_factory=lambda: client)
-        with tempfile.TemporaryDirectory(dir=Path.home() / ".hermes/cache/scratch") as directory:
+        with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / "report.docx").write_bytes(b"synthetic-private-document")
             with patch("hermes_pii.office_references.Path.cwd", return_value=Path(directory)):
                 result = plugin._redact_user_text("Inspect @file:report.docx")

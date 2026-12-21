@@ -41,7 +41,7 @@ def _verify_redactor(candidate):
 class PiiPlugin:
     """Cache one detector; keep failure handling local to each operation."""
 
-    def __init__(self, language="en", model_name="en_core_web_sm", score_threshold=0.4, error_policy="strict", runtime_factory=None):
+    def __init__(self, language="en", model_name=None, score_threshold=0.4, error_policy="strict", runtime_factory=None):
         if error_policy not in {"strict", "permissive"}:
             raise ValueError("error_policy must be strict or permissive")
         self._settings = (language, model_name, score_threshold)
@@ -267,9 +267,11 @@ def register(ctx):
         register_command(ctx)
         settings = read_settings(ctx)
         runtime_factory = lambda: make_runtime(settings)
+    if get_setting("model_name", None) is not None:
+        logger.warning("Ignoring deprecated hermes-pii model_name setting; model is now selected from language")
     plugin = PiiPlugin(
         language=get_setting("language", "en"),
-        model_name=get_setting("model_name", "en_core_web_sm"),
+        model_name=None,
         score_threshold=get_setting("score_threshold", 0.4),
         error_policy=get_setting("error_policy", "strict"),
         runtime_factory=runtime_factory,

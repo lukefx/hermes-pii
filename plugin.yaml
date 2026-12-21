@@ -1,5 +1,5 @@
 name: hermes-pii
-version: 0.0.2
+version: 0.1.0
 python_runtime: external
 description: "Offline PII filtering at the execution boundary. Strict detector-error handling requires Hermes MiddlewareAbort support; permissive mode explicitly allows unfiltered text. Not a privacy guarantee."
 provides_tools: []
@@ -9,19 +9,27 @@ provides_middleware:
   - llm_execution
 requires_env: []
 config_schema:
-  error_policy:
-    type: str
-    default: strict
-    description: "strict aborts on detector errors and requires host MiddlewareAbort support; permissive explicitly sends unfiltered text with a warning"
   language:
     type: str
+    label: "Language"
+    choices:
+      - en
+      - it
+      - de
+      - fr
+      - es
     default: en
-    description: "Language supported by the installed local NLP model"
-  model_name:
+    description: "Selects the pinned spaCy 3.8.0 model (en: en_core_web_sm MIT; it: it_core_news_sm CC BY-NC-SA 3.0 non-commercial; de: de_core_news_sm MIT; fr: fr_core_news_sm LGPL-LR; es: es_core_news_sm GNU GPL 3.0). Run `hermes pii install` and restart Hermes after changing."
+  error_policy:
     type: str
-    default: en_core_web_sm
-    description: "Pinned en_core_web_sm/it_core_news_sm 3.8.0, or existing absolute model directory; provision with hermes pii install"
+    label: "Failure policy"
+    choices:
+      - strict
+      - permissive
+    default: strict
+    description: "strict aborts on detector errors and requires host MiddlewareAbort support; permissive explicitly sends unfiltered text with a warning. Restart Hermes after changing."
   score_threshold:
     type: float
+    label: "Confidence threshold"
     default: 0.4
     description: "Presidio confidence threshold between 0 and 1"
