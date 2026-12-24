@@ -14,9 +14,17 @@ def runtime_directory() -> Path:
 
 
 def read_settings(ctx) -> dict:
+    if hasattr(ctx, "get_config"):
+        get_setting = ctx.get_config
+    else:
+        # Hermes 0.19 exposes plugin settings through the profile config.
+        from hermes_cli.config import load_config
+        config = load_config() or {}
+        entries = config.get("plugins", {}).get("entries", {})
+        get_setting = entries.get("hermes-pii", {}).get("settings", {}).get
     defaults = {"language": "en", "score_threshold": 0.4, "error_policy": "strict"}
-    settings = {key: ctx.get_config(key, default) for key, default in defaults.items()}
-    settings["legacy_model_name_ignored"] = ctx.get_config("model_name", None) is not None
+    settings = {key: get_setting(key, default) for key, default in defaults.items()}
+    settings["legacy_model_name_ignored"] = get_setting("model_name", None) is not None
     return settings
 
 

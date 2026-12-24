@@ -9,7 +9,6 @@ is used. This is a POC, not a confidentiality guarantee.
 ```bash
 hermes plugins install hermes-pii
 hermes config set plugins.entries.hermes-pii.settings.language en
-hermes config set plugins.entries.hermes-pii.settings.model_name en_core_web_sm
 hermes pii install
 hermes pii status
 ```
@@ -33,12 +32,9 @@ plugin declares `python_runtime: external` and has no package runtime dependenci
 `uv` must be available to the installer; it may provision Python during this
 explicit command. Network access is needed for uncached installation only.
 
-Supported packaged models are `en_core_web_sm` and `it_core_news_sm`, both
-3.8.0, downloaded from the official spaCy GitHub releases with SHA-256 pins.
-Alternatively, configure an existing absolute spaCy model-data directory. It is
-copied into a generation and checked against the selected language. Arbitrary
-model URLs and language/model mismatches are rejected. There are no model or
-package downloads during request processing.
+The `language` setting selects an official spaCy 3.8.0 wheel with a pinned
+SHA-256 hash. The plugin ignores the legacy `model_name` setting and reports
+it in `hermes pii status`. Request processing uses only local packages and models.
 
 Repeated installation reuses an identical healthy runtime. Failed provisioning
 does not replace the previous working receipt. Generations are profile-local;
@@ -83,9 +79,6 @@ uv pip install --python .venv/bin/python 'hermes-agent>=0.19.0'
 uv pip install --python .venv/bin/python https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
 ```
 
-**Model licenses:** `en_core_web_sm` is MIT. `it_core_news_sm` is CC BY-NC-SA 3.0;
-verify that its non-commercial terms fit your use. spaCy has a separate license.
-
 ## Settings
 
 Settings live under `plugins.entries.hermes-pii.settings`. Change them with
@@ -94,22 +87,28 @@ captures its settings at registration and must be restarted after changes.
 
 | Key | Default | Purpose |
 |---|---|---|
-| `language` | `en` | Language supported by the selected model |
-| `model_name` | `en_core_web_sm` | Pinned packaged model or existing absolute model-data directory |
+| `language` | `en` | Selects the spaCy model and OCR language |
 | `score_threshold` | `0.4` | Presidio confidence threshold, from 0 to 1 |
 | `error_policy` | `strict` | `strict` blocks detector errors on compatible hosts; `permissive` explicitly sends unfiltered text on failure |
+
+| Language | spaCy model | Model license | Tesseract |
+|---|---|---|---|
+| English (`en`) | `en_core_web_sm` | MIT | `eng` |
+| Italian (`it`) | `it_core_news_sm` | CC BY-NC-SA 3.0 | `ita` |
+| German (`de`) | `de_core_news_sm` | MIT | `deu` |
+| French (`fr`) | `fr_core_news_sm` | LGPL-LR | `fra` |
+| Spanish (`es`) | `es_core_news_sm` | GNU GPL 3.0 | `spa` |
 
 For Italian, subject to the model's non-commercial license:
 
 ```bash
 hermes config set plugins.entries.hermes-pii.settings.language it
-hermes config set plugins.entries.hermes-pii.settings.model_name it_core_news_sm
 hermes pii install
 hermes pii status
 ```
 
-Set language and model together. After a language/model change, the old receipt
-is not used for the new configuration: rerun `hermes pii install`. Named profiles
+After changing languages, rerun `hermes pii install` and restart Hermes. The
+installer adds missing models to the profile's shared environment. Named profiles
 have separate settings and runtimes; use the same `hermes -p <profile>` prefix
 for installation, configuration, provisioning, and status commands.
 
@@ -204,7 +203,7 @@ sudo apt-get install libreoffice-writer libreoffice-calc poppler-utils tesseract
 
 Check the actual launch environment with `soffice --version`, `pdftoppm -v`,
 `tesseract --version`, and `tesseract --list-langs`. OCR data must match the plugin
-language (`eng` for English, `ita` for Italian); provision the spaCy model separately
+language (see the table above). Provision the spaCy model separately
 with `hermes pii install`.
 
 Office processing follows this visual path:

@@ -32,11 +32,11 @@ permanent failure flag, recovery mapping, or request/result cache.
 
 ## Model loading
 
-`hermes pii install` accepts the pinned official `en_core_web_sm` and
-`it_core_news_sm` 3.8.0 wheels with reviewed SHA-256 hashes, or an existing absolute
-model-data directory copied into the generation. Arbitrary URLs and mismatched
-language/model configurations are rejected. The private environment, not Hermes'
-managed environment, contains spaCy, Presidio, Pillow, and pytesseract.
+`hermes pii install` selects a pinned official spaCy 3.8.0 wheel for the
+configured language (`en`, `it`, `de`, `fr`, or `es`). It verifies the SHA-256
+hash and tests offline redaction before publishing the language entry. Each
+profile shares one private environment across languages for the current
+requirements lock. It contains spaCy, Presidio, Pillow, and pytesseract.
 
 The worker calls `spacy.load()` on local files and supplies the installed pipeline
 to Presidio, avoiding its stock loader's download path. Email validation uses a
@@ -44,8 +44,8 @@ bundled suffix snapshot with remote URLs and disk caching disabled. Runtime
 subprocess environments clear `PYTHONPATH`, `PYTHONHOME`, and `VIRTUAL_ENV`;
 worker stderr is discarded and raw model/document errors are not logged.
 
-The English model is the default. Italian requires explicit language/model
-configuration and has a non-commercial model license. `uv` may download Python,
+The English model is the default. Selecting `it` uses the Italian model
+with a non-commercial license. `uv` may download Python,
 packages, and the selected wheel only during the explicit installation command.
 Tesseract, Poppler, LibreOffice, and OCR language data remain separately installed
 system prerequisites; the installer does not invoke a system package manager.

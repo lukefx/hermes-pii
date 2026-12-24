@@ -21,7 +21,7 @@ from hermes_pii.worker import RuntimeWorker
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHON = ROOT / ".venv" / "bin" / "python"
+PYTHON = Path(os.environ.get("HERMES_PII_TEST_RUNTIME_PYTHON", sys.executable))
 SCRATCH = Path.home() / ".hermes" / "cache" / "scratch"
 REAL_POPEN = subprocess.Popen
 FAKE_WORKER = r'''

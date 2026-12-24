@@ -12,7 +12,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from hermes_cli import middleware
+from hermes_cli import middleware, plugins
 from hermes_cli.plugins import PluginContext, PluginManager
 try:
     from hermes_cli.plugins_manifest import PluginManifest
@@ -40,7 +40,9 @@ class RecordingTransportTests(unittest.TestCase):
             def log_message(self, format, *args):
                 pass
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Recorder)
+        # HTTPServer resolves its own hostname at bind time. Keep the recorder offline.
+        with patch.object(socket, "getfqdn", return_value="localhost"):
+            self.server = ThreadingHTTPServer(("127.0.0.1", 0), Recorder)
         self.worker = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.worker.start()
         self.addCleanup(self.stop_server)
@@ -62,7 +64,8 @@ class RecordingTransportTests(unittest.TestCase):
         self.worker.join(timeout=2)
 
     def make_plugin(self, policy):
-        manager = PluginManager(scope_key=self.home)
+        self.enterContext(patch.dict(os.environ, HERMES_HOME=self.home))
+        manager = PluginManager()
         manifest = PluginManifest(name="hermes-pii", path=str(Path(__file__).resolve().parents[1]))
         settings = {"error_policy": policy, "language": "en"}
         config = {"plugins": {"entries": {"hermes-pii": {"settings": settings}}}}
@@ -70,11 +73,15 @@ class RecordingTransportTests(unittest.TestCase):
         from hermes_pii.runtime_client import RuntimeClient
         client = RuntimeClient(os.environ.get("HERMES_PII_TEST_RUNTIME_PYTHON", sys.executable), "en", "en_core_web_sm")
         self.addCleanup(client.close)
-        with patch("hermes_cli.plugins.load_config_readonly", return_value=config):
-            with patch("hermes_pii.cli.make_runtime", return_value=client):
-                register(PluginContext(manifest, manager))
+        if hasattr(plugins, "load_config_readonly"):
+            self.enterContext(patch.object(plugins, "load_config_readonly", return_value=config))
+        else:
+            self.enterContext(patch("hermes_cli.config.load_config", return_value=config))
+        with patch("hermes_pii.cli.make_runtime", return_value=client):
+            register(PluginContext(manifest, manager))
         self.assertNotIn("llm_request", manager._middleware)
-        self.enterContext(patch("hermes_cli.plugins._delivery_manager", return_value=manager))
+        manager_lookup = "_delivery_manager" if hasattr(plugins, "_delivery_manager") else "get_plugin_manager"
+        self.enterContext(patch.object(plugins, manager_lookup, return_value=manager))
         return getattr(manager._middleware["llm_execution"][0], "__self__")
 
     def send(self, request):

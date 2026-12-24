@@ -255,25 +255,20 @@ class PiiPlugin:
 
 def register(ctx):
     """Register callbacks without importing NLP libraries or loading a model."""
-    if hasattr(ctx, "get_config"):
-        get_setting = ctx.get_config
-    else:
-        from hermes_cli.config import load_config
-        settings = (load_config() or {}).get("plugins", {}).get("entries", {}).get("hermes-pii", {}).get("settings", {})
-        get_setting = settings.get
+    from .cli import make_runtime, read_settings, register_command
+
+    settings = read_settings(ctx)
     runtime_factory = None
     if hasattr(ctx, "register_cli_command"):
-        from .cli import make_runtime, read_settings, register_command
         register_command(ctx)
-        settings = read_settings(ctx)
         runtime_factory = lambda: make_runtime(settings)
-    if get_setting("model_name", None) is not None:
+    if settings["legacy_model_name_ignored"]:
         logger.warning("Ignoring deprecated hermes-pii model_name setting; model is now selected from language")
     plugin = PiiPlugin(
-        language=get_setting("language", "en"),
+        language=settings["language"],
         model_name=None,
-        score_threshold=get_setting("score_threshold", 0.4),
-        error_policy=get_setting("error_policy", "strict"),
+        score_threshold=settings["score_threshold"],
+        error_policy=settings["error_policy"],
         runtime_factory=runtime_factory,
     )
     if plugin._error_policy == "strict":
