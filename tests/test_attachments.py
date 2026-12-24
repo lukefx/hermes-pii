@@ -3,7 +3,7 @@ import base64
 from copy import deepcopy
 from io import BytesIO
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -106,7 +106,7 @@ class AttachmentTests(unittest.TestCase):
             for name, value in message.items():
                 self.assertEqual(sent[name], value)
 
-    def test_detector_initialization_error_omits_image(self):
+    def test_detector_initialization_error_omits_image_even_in_permissive_mode(self):
         from hermes_pii.attachments import OCRWord
 
         encoded = base64.b64encode(white_png()).decode("ascii")
@@ -114,7 +114,7 @@ class AttachmentTests(unittest.TestCase):
             "type": "input_image",
             "image_url": f"data:image/png;base64,{encoded}",
         }]}]}
-        plugin = PiiPlugin()
+        plugin = PiiPlugin(error_policy="permissive")
         with (
             patch.object(plugin, "_get_redactor", side_effect=RuntimeError("synthetic failure")),
             patch(
@@ -128,6 +128,31 @@ class AttachmentTests(unittest.TestCase):
         self.assertEqual(part["type"], "text")
         self.assertIn("could not inspect it locally", part["text"])
         self.assertNotIn(encoded, repr(sent))
+
+    def test_missing_tesseract_language_pack_omits_image_without_eng_fallback_or_strict_abort(self):
+        import pytesseract
+
+        encoded = base64.b64encode(white_png()).decode("ascii")
+        request = {"messages": [{"role": "user", "content": [{
+            "type": "image_url",
+            "image_url": {"url": f"data:image/png;base64,{encoded}"},
+        }]}]}
+        plugin = PiiPlugin(language="de", error_policy="strict")
+        with patch.object(plugin, "_get_redactor", return_value=Mock(detect_spans=Mock(return_value=[]))), \
+             patch("pytesseract.image_to_data",
+                   side_effect=pytesseract.TesseractError(1, "Error opening data file deu.traineddata")) as ocr, \
+             self.assertLogs("hermes_pii.attachments", level="WARNING") as logs:
+            sent = plugin.llm_request(request=request)["request"]
+
+        self.assertNotIn("_hermes_pii_blocked", sent)
+        ocr.assert_called_once()
+        self.assertEqual(ocr.call_args.kwargs["lang"], "deu")
+        part = sent["messages"][0]["content"][0]
+        self.assertEqual(part["type"], "text")
+        self.assertIn("Attachment omitted", part["text"])
+        self.assertNotIn(encoded, repr(sent))
+        self.assertIn("TesseractError", "\n".join(logs.output))
+        self.assertNotIn("Error opening data file", "\n".join(logs.output))
 
 
 if __name__ == "__main__":

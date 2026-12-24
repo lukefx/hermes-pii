@@ -13,6 +13,7 @@ from presidio_analyzer.predefined_recognizers import (
     PhoneRecognizer,
     SpacyRecognizer,
 )
+from .languages import PHONE_REGIONS, resolve_language
 from .masking import detected_span_groups, replace_detected_spans
 
 
@@ -28,7 +29,9 @@ class OfflineEmailRecognizer(EmailRecognizer):
 class PresidioRedactor:
     """English text by default; model must already be installed locally."""
 
-    def __init__(self, language="en", model_name="en_core_web_sm", score_threshold=0.4):
+    def __init__(self, language="en", model_name=None, score_threshold=0.4):
+        if model_name is None:
+            model_name = resolve_language(language).model_name
         self.language = language
         self.score_threshold = score_threshold
         self._lock = RLock()
@@ -50,7 +53,7 @@ class PresidioRedactor:
         registry = RecognizerRegistry(supported_languages=[language])
         for recognizer in (
             OfflineEmailRecognizer(supported_language=language),
-            PhoneRecognizer(supported_language=language, supported_regions=("IT", "CH", "US", "GB", "DE", "FR")),
+            PhoneRecognizer(supported_language=language, supported_regions=PHONE_REGIONS),
             IbanRecognizer(supported_language=language),
             CreditCardRecognizer(supported_language=language),
             IpRecognizer(supported_language=language),
